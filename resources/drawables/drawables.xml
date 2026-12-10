@@ -1,0 +1,27 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="launcher_icon.png" />
+    <bitmap id="AlarmOff" filename="alarm_off.png" />
+    <bitmap id="AlarmOn" filename="alarm_on.png" />
+    <bitmap id="BattFrame" filename="batt_frame.png" />
+    <bitmap id="BattFrameLow" filename="batt_frame_low.png" />
+    <bitmap id="Bell" filename="bell.png" />
+    <bitmap id="Bolt" filename="bolt.png" />
+    <bitmap id="BtOff" filename="bt_off.png" />
+    <bitmap id="BtOn" filename="bt_on.png" />
+    <bitmap id="DndOff" filename="dnd_off.png" />
+    <bitmap id="DndOn" filename="dnd_on.png" />
+    <bitmap id="Drop" filename="drop.png" />
+    <bitmap id="Feet" filename="feet.png" />
+    <bitmap id="Heart" filename="heart.png" />
+    <bitmap id="UvSun" filename="uv_sun.png" />
+    <bitmap id="WxClearDay" filename="wx_clear_day.png" />
+    <bitmap id="WxClearNight" filename="wx_clear_night.png" />
+    <bitmap id="WxCloudy" filename="wx_cloudy.png" />
+    <bitmap id="WxFog" filename="wx_fog.png" />
+    <bitmap id="WxPartlyDay" filename="wx_partly_day.png" />
+    <bitmap id="WxPartlyNight" filename="wx_partly_night.png" />
+    <bitmap id="WxRain" filename="wx_rain.png" />
+    <bitmap id="WxSnow" filename="wx_snow.png" />
+    <bitmap id="WxStorm" filename="wx_storm.png" />
+    <bitmap id="WxWind" filename="wx_wind.png" />
+</drawables>

@@ -1,0 +1,2 @@
+The time digits use "Russo One" by Jovanny Lemonad, licensed under the SIL Open Font License 1.1
+(see OFL-RussoOne.txt).  Only the glyphs 0-9 and ":" are embedded, as a bitmap font.
