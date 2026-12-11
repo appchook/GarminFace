@@ -16,7 +16,7 @@ import Toybox.WatchUi;
 class FaceView extends WatchUi.WatchFace {
 
     const C_TRACK = 0x222222;
-    const C_GRAY  = 0xAAAAAA;
+    const C_GRAY  = 0xBABABA;
     const C_REC   = 0xFF9F1C;
     const C_HR    = 0xFF4D6D;
     const C_BB    = 0x4DA3FF;
@@ -63,6 +63,7 @@ class FaceView extends WatchUi.WatchFace {
     private var _fSteps;
     private var _fBatt;
     private var _fTimeOutline;   // outlined twin of _fTime (always-on display)
+    private var _fTimeHatch;
 
     function initialize() {
         WatchFace.initialize();
@@ -77,13 +78,14 @@ class FaceView extends WatchUi.WatchFace {
         _fTime  = WatchUi.loadResource(Rez.Fonts.TimeFont);   // Russo One digits, 76 px tall (bitmap font)
         _fSec   = WatchUi.loadResource(Rez.Fonts.SecFont);    // same face, 26 px tall
         _fTimeOutline = WatchUi.loadResource(Rez.Fonts.TimeFontOutline);
-        _fDateB = mkFont(22, true);
-        _fDateR = mkFont(22, false);
-        _fWx    = mkFont(20, true);
-        _fCount = mkFont(20, true);
+        _fTimeHatch = WatchUi.loadResource(Rez.Fonts.TimeFontHatch);
+        _fDateB = mkFont(24, true);
+        _fDateR = mkFont(24, false);
+        _fWx    = mkFont(22, true);
+        _fCount = mkFont(22, true);
         _fGauge = mkFont(24, true);
-        _fSteps = mkFont(22, true);
-        _fBatt  = mkFont(20, true);
+        _fSteps = mkFont(24, true);
+        _fBatt  = mkFont(22, true);
 
         _icBtOn     = WatchUi.loadResource(Rez.Drawables.BtOn);
         _icBtOff    = WatchUi.loadResource(Rez.Drawables.BtOff);
@@ -128,7 +130,9 @@ class FaceView extends WatchUi.WatchFace {
         drawRecovery(dc);
         drawStatusRow(dc, ds);
         drawDate(dc);
-        drawWeather(dc);
+        if(!_sleeping) {
+            drawWeather(dc);
+        }
         drawTime(dc);
         drawGauges(dc);
         drawSteps(dc);
@@ -274,7 +278,7 @@ class FaceView extends WatchUi.WatchFace {
         if (rec > 30) { rec = 30; }
         var sweep = diff * rec / 30;
         if (sweep > 0) {
-            arcCap(dc, _cx, _cy, r, start, start - sweep, w, C_REC);
+            arcCap(dc, _cx, _cy, r, start, start - sweep, _sleeping ? w / 2 : w, C_REC);
         }
     }
 
@@ -306,7 +310,7 @@ class FaceView extends WatchUi.WatchFace {
         x += wI + g14;
         dc.drawBitmap(x, cy - _icBell.getHeight() / 2, _icBell);
         x += wB + g4;
-        txt(dc, x, cy, 20, nTxt, _fCount, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x, cy, 22, nTxt, _fCount, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     // "THU 10/12"
@@ -323,8 +327,8 @@ class FaceView extends WatchUi.WatchFace {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(p(2));
         dc.drawRoundedRectangle(x-p(8),p(90),w1+p(16),p(36),p(3));
-        txt(dc, x, p(108), 22, dow, _fDateB, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        txt(dc, x + w1 + gap, p(108), 22, dm, _fDateR, C_GRAY, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x, p(108), 24, dow, _fDateB, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x + w1 + gap, p(108), 24, dm, _fDateR, C_GRAY, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     // [weather] 24°  |  [drop] 20%  |  [sun] UV 5
@@ -347,19 +351,19 @@ class FaceView extends WatchUi.WatchFace {
 
         dc.drawBitmap(x, cy - _wxIcon.getHeight() / 2, _wxIcon);
         x += wI + g6;
-        txt(dc, x, cy, 20, tT, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x, cy, 22, tT, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         x += wT + g10;
         sep(dc, x, cy - p(13), p(26));
         x += g10;
         dc.drawBitmap(x, cy - _icDrop.getHeight() / 2, _icDrop);
         x += wD + g6;
-        txt(dc, x, cy, 20, tR, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x, cy, 22, tR, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         x += wR + g10;
         sep(dc, x, cy - p(13), p(26));
         x += g10;
         dc.drawBitmap(x, cy - _icUv.getHeight() / 2, _icUv);
         x += wS + g6;
-        txt(dc, x, cy, 20, tU, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x, cy, 22, tU, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     // big time + small cyan seconds (custom bitmap fonts), bottoms aligned.
@@ -381,7 +385,7 @@ class FaceView extends WatchUi.WatchFace {
         var cy = p(224);                       // centre of the big digits
         var just = Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(timeRight, cy, _fTime, rest, just);
+        dc.drawText(timeRight, cy, _sleeping ? _fTimeHatch : _fTime, rest, just);
         dc.drawText(timeRight - tw(dc, rest, _fTime), cy, _sleeping ? _fTimeOutline : _fTime, hours, just);
         if (!_sleeping) {
             var sec = System.getClockTime().sec.format("%02d");
@@ -430,7 +434,7 @@ class FaceView extends WatchUi.WatchFace {
         var cy = p(308);
         var x = _cx - (wF + gap + w) / 2;
         dc.drawBitmap(x, cy - _icFeet.getHeight() / 2, _icFeet);
-        txt(dc, x + wF + gap, cy, 22, sTxt, _fSteps, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x + wF + gap, cy, 24, sTxt, _fSteps, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
 
         var vals = [_hist[0], _hist[1], _hist[2], _hist[3], _hist[4], _hist[5], steps];
         var maxV = 1;
@@ -444,8 +448,13 @@ class FaceView extends WatchUi.WatchFace {
         for (var i = 0; i < 7; i++) {
             var h = p(58) * vals[i] / maxV;
             if (h < p(5)) { h = p(5); }
-            dc.setColor((i == 6) ? C_STEPS : dim(C_STEPS, 85), Graphics.COLOR_BLACK);
-            dc.fillRoundedRectangle(x0 + i * (bw + bg), base - h, bw, h, p(3));
+            dc.setColor((i == 6) ? C_STEPS : dim(C_STEPS, 85), Graphics.COLOR_BLACK);            
+            dc.setPenWidth(p(2));
+            if(_sleeping) {
+                dc.drawRoundedRectangle(x0 + i * (bw + bg), base - h, bw, h, p(3));
+            } else {
+                dc.fillRoundedRectangle(x0 + i * (bw + bg), base - h, bw, h, p(3));
+            }
         }
     }
 
@@ -473,7 +482,7 @@ class FaceView extends WatchUi.WatchFace {
             dc.setColor(low ? 0xFF4D4D : C_BATT, Graphics.COLOR_BLACK);
             dc.fillRoundedRectangle(x + p(3), top + p(3), fw, p(20), p(3));
         }
-        txt(dc, x + wF + gap, cy, 20, txtS, _fBatt, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x + wF + gap, cy, 22, txtS, _fBatt, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     // ------------------------------------------------------------------

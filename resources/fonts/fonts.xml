@@ -1,5 +1,6 @@
 <fonts>
     <font id="TimeFont" filename="time_font.fnt" antialias="true" />
     <font id="TimeFontOutline" filename="time_font_outline.fnt" antialias="true" />
+    <font id="TimeFontHatch" filename="time_font_hatch.fnt" antialias="true" />
     <font id="SecFont" filename="sec_font.fnt" antialias="true" />
 </fonts>

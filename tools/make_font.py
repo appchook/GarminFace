@@ -3,12 +3,20 @@ Only the glyphs 0-9 and ':' are included.  Usage:
     python3 tools/make_font.py [path/to/font.ttf]
 Digit heights are in px on the 454x454 screen of the Fenix 8 AMOLED 47/51 mm."""
 import sys, os, math
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TTF = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "fonts", "RussoOne-Regular.ttf")
 OUT = os.path.join(HERE, "..", "resources", "fonts")
 CHARS = "0123456789:"
+HATCH_PITCH = 15      # distance between the lines (px, measured horizontally).  BIGGER = lines farther apart.
+                      # For the lines to continue seamlessly from one digit into the next it must divide the
+                      # digit advance evenly; the script prints the valid values (for Russo One: 3, 5, 15, 25, 75).
+HATCH_DUTY = 0.25     # share of the interior covered by lines: 0.25 = a quarter filled.  This only changes the
+                      # line THICKNESS (thickness = pitch * duty); it does not change the spacing.
+COLON_OFFSET = 0      # fine-tune the colon's vertical position (px, + = down).  0 = centred on the digits.
+HATCH_GAP = 1         # px of empty space between the outline and the lines
 SPECS = [("time_font", 86, 2), ("sec_font", 26, 1)]   # name, digit height px, extra letter spacing px
 os.makedirs(OUT, exist_ok=True)
 
@@ -40,6 +48,12 @@ for name, cap, spacing in SPECS:
             x["xo"] = x["l"]
             x["advx"] = int(round(x["adv"]))
     asc = max(-x["t"] for x in g)          # line box = from top of tallest digit down to the baseline,
+    # vertical placement of every glyph inside the line box; the colon is re-centred on the digit height
+    # (the font draws it low, sitting near the baseline)
+    for x in g:
+        x["yo"] = asc + x["t"]
+        if x["ch"] == ":":
+            x["yo"] += int(round(-cap / 2 - (x["t"] + x["h"] / 2))) + COLON_OFFSET          # line box = from top of tallest digit down to the baseline,
     pad = 2
     W = sum(x["w"] + pad for x in g) + pad
     H = max(x["h"] for x in g) + 2 * pad
@@ -61,23 +75,47 @@ for name, cap, spacing in SPECS:
     ]
     for x in g:
         lines.append(f'char id={ord(x["ch"])} x={x["x"]} y={x["y"]} width={x["w"]} height={x["h"]} '
-                     f'xoffset={x["xo"]} yoffset={asc + x["t"]} xadvance={x["advx"] + spacing} page=0 chnl=15')
+                     f'xoffset={x["xo"]} yoffset={x["yo"]} xadvance={x["advx"] + spacing} page=0 chnl=15')
     open(os.path.join(OUT, name + ".fnt"), "w").write("\n".join(lines) + "\n")
     if name == "time_font":
-        # outlined twin for the always-on display: identical metrics/positions, only the atlas differs
-        T, K = 1.5, 4                                 # outline thickness (px, drawn inside the glyph), supersampling
+        # twins for the always-on display: identical metrics/positions, only the atlas differs
+        #   _outline : outline only
+        #   _hatch   : outline + diagonal line pattern inside the digits ("half full")
+        T, K = 2, 4                                 # outline thickness (px, drawn inside the glyph), supersampling
+        adv = A + spacing
+        pitch = HATCH_PITCH
+        valid = [d for d in range(3, adv + 1) if adv % d == 0]
+        if adv % pitch != 0:
+            print(f"WARNING: HATCH_PITCH={pitch} does not divide the digit advance ({adv}px): the lines will show a "
+                  f"small step between neighbouring digits.  Seamless pitches: {valid}")
         fk = ImageFont.truetype(TTF, f.size * K)
-        atlas2 = Image.new("L", (W, H), 0)
+        P = int(K * T) + 2                            # margin so erosion also works at the glyph's own edges
+        atlas_o = Image.new("L", (W, H), 0)
+        atlas_h = Image.new("L", (W, H), 0)
         for x in g:
-            P = int(K * T) + 2                                  # margin so erosion also works at the glyph's own edges
-            cell = Image.new("L", (x["w"] * K + 2 * P, x["h"] * K + 2 * P), 0)
+            cw, ch_ = x["w"] * K + 2 * P, x["h"] * K + 2 * P
+            cell = Image.new("L", (cw, ch_), 0)
             ImageDraw.Draw(cell).text((P - x["l"] * K, P - x["t"] * K), x["ch"], font=fk, fill=255, anchor="ls")
-            ring = ImageChops.subtract(cell, cell.filter(ImageFilter.MinFilter(int(2 * K * T) + 1)))
-            ring = ring.crop((P, P, P + x["w"] * K, P + x["h"] * K))
-            atlas2.paste(ring.resize((x["w"], x["h"]), Image.LANCZOS), (x["x"], x["y"]))
-        rgba2 = Image.new("RGBA", (W, H), (255, 255, 255, 0))
-        rgba2.putalpha(atlas2)
-        rgba2.save(os.path.join(OUT, name + "_outline.png"))
-        open(os.path.join(OUT, name + "_outline.fnt"), "w").write(
-            "\n".join(l.replace(f'file="{name}.png"', f'file="{name}_outline.png"') for l in lines) + "\n")
+            inner = cell.filter(ImageFilter.MinFilter(int(2 * K * T) + 1))
+            ring = ImageChops.subtract(cell, inner)
+            # diagonal stripes in "pen-origin" coordinates (u = x from the pen position, v = y from the line top),
+            # so neighbouring digits (spaced by a multiple of the pitch) continue each other's lines
+            X, Y = np.meshgrid(np.arange(cw), np.arange(ch_))
+            u = x["xo"] + (X - P + 0.5) / K
+            v = x["yo"] + (Y - P + 0.5) / K
+            stripes = (((u + v) % pitch) < pitch * HATCH_DUTY).astype(np.uint8) * 255
+            fill = ImageChops.multiply(inner.filter(ImageFilter.MinFilter(int(2 * K * HATCH_GAP) + 1)),
+                                       Image.fromarray(stripes, "L"))
+            hatch = ImageChops.lighter(ring, fill)
+            crop = (P, P, P + x["w"] * K, P + x["h"] * K)
+            atlas_o.paste(ring.crop(crop).resize((x["w"], x["h"]), Image.LANCZOS), (x["x"], x["y"]))
+            atlas_h.paste(hatch.crop(crop).resize((x["w"], x["h"]), Image.LANCZOS), (x["x"], x["y"]))
+        for suffix, atlas_v in (("_outline", atlas_o), ("_hatch", atlas_h)):
+            rgba_v = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+            rgba_v.putalpha(atlas_v)
+            rgba_v.save(os.path.join(OUT, name + suffix + ".png"))
+            open(os.path.join(OUT, name + suffix + ".fnt"), "w").write(
+                "\n".join(l.replace(f'file="{name}.png"', f'file="{name}{suffix}.png"') for l in lines) + "\n")
+        print(f"hatch: pitch {pitch}px, duty {HATCH_DUTY} -> line thickness {pitch * HATCH_DUTY:.2f}px "
+              f"(digit advance {adv}px; seamless pitches: {valid})")
     print(f"{name}: digits {cap}px, atlas {W}x{H}, lineHeight {asc}")
