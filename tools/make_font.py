@@ -48,10 +48,16 @@ for name, cap, spacing in SPECS:
             x["xo"] = x["l"]
             x["advx"] = int(round(x["adv"]))
     asc = max(-x["t"] for x in g)          # line box = from top of tallest digit down to the baseline,
+    # Round digits overshoot the baseline by a pixel or two.  The watch clips every glyph to the font's line box,
+    # so the box needs a margin below (and, to keep VCENTER on the digit centre, the same above) the digits;
+    # without it the bottom of round digits is cut off -- very visible on the thin outline.
+    pad = max(1, max(x["t"] + x["h"] for x in g)) + 1
+    base = asc + pad
+    line_h = asc + 2 * pad
     # vertical placement of every glyph inside the line box; the colon is re-centred on the digit height
     # (the font draws it low, sitting near the baseline)
     for x in g:
-        x["yo"] = asc + x["t"]
+        x["yo"] = base + x["t"]
         if x["ch"] == ":":
             x["yo"] += int(round(-cap / 2 - (x["t"] + x["h"] / 2))) + COLON_OFFSET          # line box = from top of tallest digit down to the baseline,
     pad = 2
@@ -69,7 +75,7 @@ for name, cap, spacing in SPECS:
     rgba.save(os.path.join(OUT, name + ".png"))
     lines = [
         f'info face="{os.path.basename(TTF)}" size={int(round(f.size))} bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=0,0 outline=0',
-        f'common lineHeight={asc} base={asc} scaleW={W} scaleH={H} pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4',
+        f'common lineHeight={line_h} base={base} scaleW={W} scaleH={H} pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4',
         f'page id=0 file="{name}.png"',
         f'chars count={len(g)}',
     ]
@@ -118,4 +124,5 @@ for name, cap, spacing in SPECS:
                 "\n".join(l.replace(f'file="{name}.png"', f'file="{name}{suffix}.png"') for l in lines) + "\n")
         print(f"hatch: pitch {pitch}px, duty {HATCH_DUTY} -> line thickness {pitch * HATCH_DUTY:.2f}px "
               f"(digit advance {adv}px; seamless pitches: {valid})")
-    print(f"{name}: digits {cap}px, atlas {W}x{H}, lineHeight {asc}")
+    print(f"{name}: digits {cap}px, atlas {W}x{H}, lineHeight {line_h} (margin {pad}px), "
+          f"glyphs fit: {all(x['yo'] >= 0 and x['yo'] + x['h'] <= line_h for x in g)}")

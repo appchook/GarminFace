@@ -16,7 +16,7 @@ import Toybox.WatchUi;
 class FaceView extends WatchUi.WatchFace {
 
     const C_TRACK = 0x222222;
-    const C_GRAY  = 0xBABABA;
+    const C_DATE  = 0xFF9D8A; // 0xBABABA;
     const C_REC   = 0xFF9F1C;
     const C_HR    = 0xFF4D6D;
     const C_BB    = 0x4DA3FF;
@@ -58,7 +58,7 @@ class FaceView extends WatchUi.WatchFace {
     private var _fDateB;
     private var _fDateR;
     private var _fWx;
-    private var _fCount;
+    private var _fNotiCnt;
     private var _fGauge;
     private var _fSteps;
     private var _fBatt;
@@ -82,7 +82,7 @@ class FaceView extends WatchUi.WatchFace {
         _fDateB = mkFont(24, true);
         _fDateR = mkFont(24, false);
         _fWx    = mkFont(22, true);
-        _fCount = mkFont(22, true);
+        _fNotiCnt = mkFont(24, true);
         _fGauge = mkFont(24, true);
         _fSteps = mkFont(24, true);
         _fBatt  = mkFont(22, true);
@@ -293,24 +293,25 @@ class FaceView extends WatchUi.WatchFace {
         var wI = _icBtOn.getWidth();
         var hI = _icBtOn.getHeight();
         var wB = _icBell.getWidth();
-        var wN = tw(dc, nTxt, _fCount);
+        var wN = tw(dc, "9+", _fNotiCnt);
         var g8 = p(8);
         var g14 = p(14);
         var g4 = p(4);
         var total = 3 * wI + 2 * g8 + g14 + wB + g4 + wN;
         var x = _cx - total / 2;
-        var cy = p(62);
+        var cy = p(60);
         var top = cy - hI / 2;
 
         dc.drawBitmap(x, top, btOn ? _icBtOn : _icBtOff);
         x += wI + g8;
+        dc.drawBitmap(x, cy - _icBell.getHeight() / 2, _icBell);
+        x += wB + g4;
+        txt(dc, x, cy, 24, nTxt, _fNotiCnt, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        x += wN + g14;
         dc.drawBitmap(x, top, alarmOn ? _icAlarmOn : _icAlarmOff);
         x += wI + g8;
         dc.drawBitmap(x, top, dndOn ? _icDndOn : _icDndOff);
-        x += wI + g14;
-        dc.drawBitmap(x, cy - _icBell.getHeight() / 2, _icBell);
-        x += wB + g4;
-        txt(dc, x, cy, 22, nTxt, _fCount, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        x += wI + g14;        
     }
 
     // "THU 10/12"
@@ -324,11 +325,11 @@ class FaceView extends WatchUi.WatchFace {
         var w1 = tw(dc, dow, _fDateB);
         var w2 = tw(dc, dm, _fDateR);
         var x = _cx - (w1 + gap + w2) / 2;
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(p(2));
-        dc.drawRoundedRectangle(x-p(8),p(90),w1+p(16),p(36),p(3));
+        dc.drawRoundedRectangle(x-p(8),p(89),w1+p(16),p(38),p(3));
         txt(dc, x, p(108), 24, dow, _fDateB, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        txt(dc, x + w1 + gap, p(108), 24, dm, _fDateR, C_GRAY, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x + w1 + gap, p(107), 24, dm, _fDateR, C_DATE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     // [weather] 24°  |  [drop] 20%  |  [sun] UV 5
@@ -374,9 +375,9 @@ class FaceView extends WatchUi.WatchFace {
     // hours use the outlined font (minutes stay normal) and there are no seconds.
     private function drawTime(dc as Dc) as Void {
         var t = timeString();
-        var colon = t.find(":");
-        var hours = t.substring(0, colon);
-        var rest = t.substring(colon, t.length());       // ":mm"
+        var colon = t.find(":")+1;
+        var hours = t.substring(0, colon);               // "hh:"
+        var rest = t.substring(colon, t.length());       // "mm"
         var wSlot = tw(dc, "00:00", _fTime);
         var wS = tw(dc, "00", _fSec);
         var gap = p(8);
