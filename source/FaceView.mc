@@ -82,7 +82,7 @@ class FaceView extends WatchUi.WatchFace {
         _fDateB = mkFont(24, true);
         _fDateR = mkFont(28, true);
         _fWx    = mkFont(22, true);
-        _fNotiCnt = mkFont(24, true);
+        _fNotiCnt = mkFont(28, true);
         _fGauge = mkFont(24, true);
         _fSteps = mkFont(24, true);
         _fBatt  = mkFont(22, true);
@@ -143,6 +143,27 @@ class FaceView extends WatchUi.WatchFace {
     // data (once a minute)
     // ------------------------------------------------------------------
 
+    // Newest valid Body Battery sample (0..100), or null.
+    // :period as a Number = number of samples (one every ~3 min).  period => 1 often returns an EMPTY iterator on real
+    // devices (that made the gauge flash "--"), so ask for a few samples and take the first one that has data.
+    private function readBodyBattery() as Number or Null {
+        if (!((Toybox has :SensorHistory) && (SensorHistory has :getBodyBatteryHistory))) {
+            return null;
+        }
+        var it = SensorHistory.getBodyBatteryHistory({ :period => 3 });
+        if (it == null) {
+            return null;
+        }
+        var smp = it.next();
+        while (smp != null) {
+            if (smp.data != null) {
+                return smp.data.toNumber();
+            }
+            smp = it.next();
+        }
+        return null;
+    }
+
     private function refreshData() as Void {
         _temp = null;
         _rain = null;
@@ -172,16 +193,7 @@ class FaceView extends WatchUi.WatchFace {
         }
         loadWeatherIcon();
 
-        _bb = null;
-        if ((Toybox has :SensorHistory) && (SensorHistory has :getBodyBatteryHistory)) {
-            var it = SensorHistory.getBodyBatteryHistory({ :period => 1 });
-            if (it != null) {
-                var smp = it.next();
-                if (smp != null && smp.data != null) {
-                    _bb = smp.data.toNumber();
-                }
-            }
-        }
+        _bb = readBodyBattery();
 
         var am = ActivityMonitor.getInfo();
         _rec = null;
@@ -306,7 +318,7 @@ class FaceView extends WatchUi.WatchFace {
         x += wI + g8;
         dc.drawBitmap(x, cy - _icBell.getHeight() / 2, _icBell);
         x += wB + g4;
-        txt(dc, x, cy, 24, nTxt, _fNotiCnt, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x, cy, 28, nTxt, _fNotiCnt, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         x += wN + g14;
         dc.drawBitmap(x, top, alarmOn ? _icAlarmOn : _icAlarmOff);
         x += wI + g8;
