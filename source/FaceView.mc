@@ -80,7 +80,7 @@ class FaceView extends WatchUi.WatchFace {
         _fTimeOutline = WatchUi.loadResource(Rez.Fonts.TimeFontOutline);
         _fTimeHatch = WatchUi.loadResource(Rez.Fonts.TimeFontHatch);
         _fDateB = mkFont(24, true);
-        _fDateR = mkFont(24, false);
+        _fDateR = mkFont(28, true);
         _fWx    = mkFont(22, true);
         _fNotiCnt = mkFont(24, true);
         _fGauge = mkFont(24, true);
@@ -329,7 +329,7 @@ class FaceView extends WatchUi.WatchFace {
         dc.setPenWidth(p(2));
         dc.drawRoundedRectangle(x-p(8),p(89),w1+p(16),p(38),p(3));
         txt(dc, x, p(108), 24, dow, _fDateB, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        txt(dc, x + w1 + gap, p(107), 24, dm, _fDateR, C_DATE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x + w1 + gap, p(107), 28, dm, _fDateR, C_DATE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     // [weather] 24°  |  [drop] 20%  |  [sun] UV 5
