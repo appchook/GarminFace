@@ -16,7 +16,7 @@ import Toybox.WatchUi;
 class FaceView extends WatchUi.WatchFace {
 
     const C_TRACK = 0x222222;
-    const C_DATE  = 0xFF9D8A; // 0xBABABA;
+    const C_DATE  = 0xAAAAAA; // light orange: 0xFF9D8A;
     const C_REC   = 0xFF9F1C;
     const C_HR    = 0xFF4D6D;
     const C_BB    = 0x4DA3FF;
@@ -325,7 +325,7 @@ class FaceView extends WatchUi.WatchFace {
         var w1 = tw(dc, dow, _fDateB);
         var w2 = tw(dc, dm, _fDateR);
         var x = _cx - (w1 + gap + w2) / 2;
-        dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(C_DATE, Graphics.COLOR_TRANSPARENT); // Graphics.COLOR_ORANGE
         dc.setPenWidth(p(2));
         dc.drawRoundedRectangle(x-p(8),p(89),w1+p(16),p(38),p(3));
         txt(dc, x, p(108), 24, dow, _fDateB, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
