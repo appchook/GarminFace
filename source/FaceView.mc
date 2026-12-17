@@ -437,11 +437,11 @@ class FaceView extends WatchUi.WatchFace {
         var bg = p(5);
         var x0 = _cx - (7 * bw + 6 * bg) / 2;
         var base = p(400);
+        dc.setPenWidth(p(2));
         for (var i = 0; i < 7; i++) {
             var h = p(58) * vals[i] / maxV;
             if (h < p(5)) { h = p(5); }
-            dc.setColor((i == 6) ? C_STEPS : dim(C_STEPS, 85), Graphics.COLOR_BLACK);            
-            dc.setPenWidth(p(2));
+            dc.setColor((i == 6) ? C_STEPS : dim(C_STEPS, 85), Graphics.COLOR_BLACK);                        
             if(_sleeping) {
                 dc.drawRoundedRectangle(x0 + i * (bw + bg), base - h, bw, h, p(3));
             } else {
