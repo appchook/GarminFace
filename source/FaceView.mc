@@ -36,13 +36,15 @@ class FaceView extends WatchUi.WatchFace {
 
     // cached data (refreshed once a minute)
     private var _temp = null;
-    private var _rain = null;
+    private var _rainPct = null;
+    private var _rainMm = null;
     private var _uv = null;
     private var _bb = null;
     private var _rec = null;
     private var _cat = 1;        // weather icon category (see weatherCategory)
     private var _night = false;  // after sunset / before sunrise
     private var _hist as Array<Number> = [0, 0, 0, 0, 0, 0];
+    private var _wx;         // weather complication reader
 
     // bitmaps (loaded once)
     private var _icBtOn;    private var _icBtOff;
@@ -67,6 +69,7 @@ class FaceView extends WatchUi.WatchFace {
 
     function initialize() {
         WatchFace.initialize();
+        _wx = new WeatherComplication();
     }
 
     function onLayout(dc as Dc) as Void {
@@ -121,7 +124,8 @@ class FaceView extends WatchUi.WatchFace {
         dc.clear();
 
         var min = System.getClockTime().min;
-        if (min != _lastMin) {
+        if (min != _lastMin || _wx.takeChanged()) {
+            _wx.refresh();
             refreshData();
             _lastMin = min;
         }
@@ -166,31 +170,25 @@ class FaceView extends WatchUi.WatchFace {
 
     private function refreshData() as Void {
         _temp = null;
-        _rain = null;
+        _rainPct = null;
+        _rainMm = null;
         _uv = null;
         _cat = 1;
-        if (Toybox has :Weather) {
-            var c = Weather.getCurrentConditions();
-            _night = isNight(c);
-            if (c != null) {
-                if (c.condition != null) {
-                    _cat = weatherCategory(c.condition);
+        if (_wx.isFresh()) {
+            if (_wx.temp != null) {
+                var t = _wx.temp;                                  // degrees C
+                if (System.getDeviceSettings().temperatureUnits == System.UNIT_STATUTE) {
+                    t = t * 9.0 / 5.0 + 32.0;
                 }
-                if (c.temperature != null) {
-                    var t = c.temperature;
-                    if (System.getDeviceSettings().temperatureUnits == System.UNIT_STATUTE) {
-                        t = t * 9.0 / 5.0 + 32.0;
-                    }
-                    _temp = Math.round(t).toNumber();
-                }
-                if (c.precipitationChance != null) {
-                    _rain = c.precipitationChance;
-                }
-                if ((c has :uvIndex) && c.uvIndex != null) {
-                    _uv = Math.round(c.uvIndex).toNumber();
-                }
+                _temp = Math.round(t).toNumber();
             }
+            _rainPct = _wx.rainPct;
+            _rainMm = _wx.rainMm;
+            _uv = _wx.uv;
+            _cat = _wx.category();
         }
+        // day/night still comes from Garmin's sunrise/sunset for your location
+        _night = isNight((Toybox has :Weather) ? Weather.getCurrentConditions() : null);
         loadWeatherIcon();
 
         _bb = readBodyBattery();
@@ -212,30 +210,7 @@ class FaceView extends WatchUi.WatchFace {
     }
 
     // ---- weather: condition -> category -> bitmap ----
-
-    private function inList(v as Number, list as Array<Number>) as Boolean {
-        for (var i = 0; i < list.size(); i++) {
-            if (list[i] == v) { return true; }
-        }
-        return false;
-    }
-
-    // 0 clear, 1 partly cloudy, 2 cloudy, 3 rain, 4 snow/ice, 5 storm, 6 fog/haze, 7 wind
-    private function weatherCategory(cond) as Number {
-        if (inList(cond, [Weather.CONDITION_CLEAR, Weather.CONDITION_MOSTLY_CLEAR, Weather.CONDITION_FAIR])) { return 0; }
-        if (inList(cond, [Weather.CONDITION_PARTLY_CLOUDY, Weather.CONDITION_PARTLY_CLEAR, Weather.CONDITION_THIN_CLOUDS])) { return 1; }
-        if (inList(cond, [Weather.CONDITION_CLOUDY, Weather.CONDITION_MOSTLY_CLOUDY])) { return 2; }
-        if (inList(cond, [Weather.CONDITION_RAIN, Weather.CONDITION_LIGHT_RAIN, Weather.CONDITION_HEAVY_RAIN,
-                          Weather.CONDITION_SHOWERS, Weather.CONDITION_SCATTERED_SHOWERS, Weather.CONDITION_LIGHT_SHOWERS,
-                          Weather.CONDITION_HEAVY_SHOWERS, Weather.CONDITION_DRIZZLE])) { return 3; }
-        if (inList(cond, [Weather.CONDITION_SNOW, Weather.CONDITION_LIGHT_SNOW, Weather.CONDITION_HEAVY_SNOW,
-                          Weather.CONDITION_FLURRIES, Weather.CONDITION_WINTRY_MIX, Weather.CONDITION_RAIN_SNOW,
-                          Weather.CONDITION_SLEET, Weather.CONDITION_HAIL])) { return 4; }
-        if (inList(cond, [Weather.CONDITION_THUNDERSTORMS, Weather.CONDITION_SCATTERED_THUNDERSTORMS])) { return 5; }
-        if (inList(cond, [Weather.CONDITION_FOG, Weather.CONDITION_MIST, Weather.CONDITION_HAZE, Weather.CONDITION_HAZY])) { return 6; }
-        if (cond == Weather.CONDITION_WINDY) { return 7; }
-        return 1;
-    }
+    
 
     // Night = before sunrise or after sunset at the weather location;
     // falls back to a clock rule when sunrise/sunset are unavailable.
@@ -346,37 +321,41 @@ class FaceView extends WatchUi.WatchFace {
 
     // [weather] 24°  |  [drop] 20%  |  [sun] UV 5
     private function drawWeather(dc as Dc) as Void {
-        var tT = (_temp != null) ? _temp.format("%d") + "°" : "--°";
-        var tR = (_rain != null) ? _rain.format("%d") + "%" : "--%";
-        var tU = "UV " + ((_uv != null) ? _uv.format("%d") : "--");
+        var tTemp = (_temp != null) ? _temp.format("%d") + "°" : "--°";
+        var tRainPct = (_rainPct != null) ? _rainPct.format("%d") + "%" : "--%";
+        var tRainMm = (_rainMm != null) ? _rainMm.format("%.1f") : "-.-";
+        var tUv = "UV " + ((_uv != null) ? _uv.format("%d") : "--");
 
         var g6 = p(6);
         var g10 = p(10);
         var wI = _wxIcon.getWidth();
         var wD = _icDrop.getWidth();
         var wS = _icUv.getWidth();
-        var wT = tw(dc, tT, _fWx);
-        var wR = tw(dc, tR, _fWx);
-        var wU = tw(dc, tU, _fWx);
-        var total = wI + g6 + wT + 2 * g10 + wD + g6 + wR + 2 * g10 + wS + g6 + wU;
+        var wT = tw(dc, tTemp, _fWx);
+        var wRp = tw(dc, tRainPct, _fWx);
+        var wRm = tw(dc, tRainMm, _fWx);
+        var wU = tw(dc, tUv, _fWx);
+        var total = wI + g6 + wT + 2 * g10 + wD + wRm + g6 + g6 + wRp + 2 * g10 + wS + g6 + wU;
         var x = _cx - total / 2;
         var cy = p(152);
 
         dc.drawBitmap(x, cy - _wxIcon.getHeight() / 2, _wxIcon);
         x += wI + g6;
-        txt(dc, x, cy, 22, tT, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x, cy, 22, tTemp, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         x += wT + g10;
         sep(dc, x, cy - p(13), p(26));
         x += g10;
+        txt(dc, x, cy, 22, tRainPct, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        x += wRp + g6;
         dc.drawBitmap(x, cy - _icDrop.getHeight() / 2, _icDrop);
         x += wD + g6;
-        txt(dc, x, cy, 22, tR, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        x += wR + g10;
+        txt(dc, x, cy, 22, tRainMm, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        x += wRm + g10;
         sep(dc, x, cy - p(13), p(26));
         x += g10;
         dc.drawBitmap(x, cy - _icUv.getHeight() / 2, _icUv);
         x += wS + g6;
-        txt(dc, x, cy, 22, tU, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        txt(dc, x, cy, 22, tUv, _fWx, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     // big time + small cyan seconds (custom bitmap fonts), bottoms aligned.
