@@ -291,9 +291,13 @@ class FaceView extends WatchUi.WatchFace {
 
         dc.drawBitmap(x, top, btOn ? _icBtOn : _icBtOff);
         x += wI + g8;
-        dc.drawBitmap(x, cy - _icBell.getHeight() / 2, _icBell);
+        if(n > 0) {
+            dc.drawBitmap(x, cy - _icBell.getHeight() / 2, _icBell);
+        }
         x += wB + g4;
-        txt(dc, x, cy, 28, nTxt, _fNotiCnt, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        if(n > 0) {
+            txt(dc, x, cy, 28, nTxt, _fNotiCnt, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        }
         x += wN + g14;
         dc.drawBitmap(x, top, alarmOn ? _icAlarmOn : _icAlarmOff);
         x += wI + g8;
