@@ -55,6 +55,14 @@ class FaceView extends WatchUi.WatchFace {
     // previous 6 days per metric, in the same order; distance is in cm
     private var _hist as Array<Array<Number>> = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
     
+    enum MetricCycle {
+        METRIC_STEPS    = 0,
+        METRIC_FLOORS   = 1,
+        METRIC_DISTANCE = 2,
+        METRIC_CALORIES = 3,
+        METRIC_COUNT    = 4,
+    }
+
     // bitmaps (loaded once)
     private var _icFloors;  private var _icDist;   private var _icCal;
     private var _icBtOn;    private var _icBtOff;
@@ -114,7 +122,6 @@ class FaceView extends WatchUi.WatchFace {
         _icFeet     = WatchUi.loadResource(Rez.Drawables.Feet);
         _icBatt     = WatchUi.loadResource(Rez.Drawables.BattFrame);
         _icBattLow  = WatchUi.loadResource(Rez.Drawables.BattFrameLow);
-
         _icFloors   = WatchUi.loadResource(Rez.Drawables.Floors);
         _icDist     = WatchUi.loadResource(Rez.Drawables.Distance);
         _icCal      = WatchUi.loadResource(Rez.Drawables.Calories);
@@ -216,10 +223,10 @@ class FaceView extends WatchUi.WatchFace {
         for (var i = 0; i < 6; i++) {
             var idx = 5 - i;
             var d = (h != null && idx < h.size()) ? h[idx] : null;
-            _hist[0][i] = (d != null && d.steps != null) ? d.steps : 0;
-            _hist[1][i] = (d != null && (d has :floorsClimbed) && d.floorsClimbed != null) ? d.floorsClimbed : 0;
-            _hist[2][i] = (d != null && d.distance != null) ? d.distance : 0;
-            _hist[3][i] = (d != null && d.calories != null) ? d.calories : 0;
+            _hist[METRIC_STEPS][i] = (d != null && d.steps != null) ? d.steps : 0;
+            _hist[METRIC_FLOORS][i] = (d != null && (d has :floorsClimbed) && d.floorsClimbed != null) ? d.floorsClimbed : 0;
+            _hist[METRIC_DISTANCE][i] = (d != null && d.distance != null) ? d.distance : 0;
+            _hist[METRIC_CALORIES][i] = (d != null && d.calories != null) ? d.calories : 0;
         }
     }
 
@@ -443,15 +450,15 @@ class FaceView extends WatchUi.WatchFace {
         var today = 0;
         var icon = _icFeet;
         var color = C_STEPS;
-        if (m == 1) {
+        if (m == METRIC_FLOORS) {
             today = ((am has :floorsClimbed) && am.floorsClimbed != null) ? am.floorsClimbed : 0;
             icon = _icFloors;
             color = C_FLOORS;
-        } else if (m == 2) {
+        } else if (m == METRIC_DISTANCE) {
             today = (am.distance != null) ? am.distance / 100 : 0;          // cm to meter
             icon = _icDist;
             color = C_DIST;
-        } else if (m == 3) {
+        } else if (m == METRIC_CALORIES) {
             today = (am.calories != null) ? am.calories : 0;
             icon = _icCal;
             color = C_CAL;
@@ -476,11 +483,11 @@ class FaceView extends WatchUi.WatchFace {
         var bg = p(5);
         var x0 = _cx - (7 * bw + 6 * bg) / 2;
         var base = p(400);
+        dc.setPenWidth(p(2));
         for (var i = 0; i < 7; i++) {
             var h = (p(58) * vals[i].toFloat() / maxV).toNumber();
             if (h < p(5)) { h = p(5); }
-            dc.setColor((i == 6) ? color : dim(color, 85), Graphics.COLOR_BLACK);
-            dc.setPenWidth(p(2));
+            dc.setColor((i == 6) ? color : dim(color, 85), Graphics.COLOR_BLACK);            
             if (_sleeping) {
                 dc.drawRoundedRectangle(x0 + i * (bw + bg), base - h, bw, h, p(3));
             } else {
@@ -500,7 +507,7 @@ class FaceView extends WatchUi.WatchFace {
         if (!inMetricArea(x, y)) {
             return false;
         }
-        _metric = (_metric + 1) % 4;
+        _metric = (_metric + 1) % METRIC_COUNT;
         _tapTime = Time.now().value();
         WatchUi.requestUpdate();
         return true;
