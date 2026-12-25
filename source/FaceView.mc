@@ -23,6 +23,10 @@ class FaceView extends WatchUi.WatchFace {
     const C_SECS  = 0x00E5FF;
     const C_STEPS = 0x83FF73;
     const C_BATT  = 0xFFFFFF;
+    const C_FLOORS = 0x00E5FF;
+    const C_DIST   = 0xFF9F1C;
+    const C_CAL    = 0xFF5CAD;
+    const METRIC_TIMEOUT = 60;      // seconds without a tap before the section returns to steps    
 
     // Vector-font :size renders ~0.53x its value as digit height (measured in the simulator:
     // size 92 -> 48 px). Tune this one number if text comes out too big/small on the watch.
@@ -42,11 +46,17 @@ class FaceView extends WatchUi.WatchFace {
     private var _bb = null;
     private var _rec = null;
     private var _cat = 1;        // weather icon category (see weatherCategory)
-    private var _night = false;  // after sunset / before sunrise
-    private var _hist as Array<Number> = [0, 0, 0, 0, 0, 0];
+    private var _night = false;  // after sunset / before sunrise    
     private var _wx;         // weather complication reader
-
+    
+    // steps section: 0 steps, 1 floors climbed, 2 distance, 3 calories (tap cycles through them)
+    private var _metric = 0;
+    private var _tapTime = 0;        // Unix seconds of the last tap
+    // previous 6 days per metric, in the same order; distance is in cm
+    private var _hist as Array<Array<Number>> = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
+    
     // bitmaps (loaded once)
+    private var _icFloors;  private var _icDist;   private var _icCal;
     private var _icBtOn;    private var _icBtOff;
     private var _icAlarmOn; private var _icAlarmOff;
     private var _icDndOn;   private var _icDndOff;
@@ -104,6 +114,10 @@ class FaceView extends WatchUi.WatchFace {
         _icFeet     = WatchUi.loadResource(Rez.Drawables.Feet);
         _icBatt     = WatchUi.loadResource(Rez.Drawables.BattFrame);
         _icBattLow  = WatchUi.loadResource(Rez.Drawables.BattFrameLow);
+
+        _icFloors   = WatchUi.loadResource(Rez.Drawables.Floors);
+        _icDist     = WatchUi.loadResource(Rez.Drawables.Distance);
+        _icCal      = WatchUi.loadResource(Rez.Drawables.Calories);
     }
 
     function onEnterSleep() as Void {
@@ -201,11 +215,11 @@ class FaceView extends WatchUi.WatchFace {
         var h = ActivityMonitor.getHistory();
         for (var i = 0; i < 6; i++) {
             var idx = 5 - i;
-            var v = 0;
-            if (h != null && idx < h.size() && h[idx].steps != null) {
-                v = h[idx].steps;
-            }
-            _hist[i] = v;
+            var d = (h != null && idx < h.size()) ? h[idx] : null;
+            _hist[0][i] = (d != null && d.steps != null) ? d.steps : 0;
+            _hist[1][i] = (d != null && (d has :floorsClimbed) && d.floorsClimbed != null) ? d.floorsClimbed : 0;
+            _hist[2][i] = (d != null && d.distance != null) ? d.distance : 0;
+            _hist[3][i] = (d != null && d.calories != null) ? d.calories : 0;
         }
     }
 
@@ -419,20 +433,41 @@ class FaceView extends WatchUi.WatchFace {
         dc.drawBitmap(cx - icon.getWidth() / 2, cy + r - icon.getHeight() / 2, icon);
     }
 
-    // [feet] 8,432 and the last-7-days bars (today = brightest)
+    // Steps section: steps / floors / distance / calories (tap cycles) + last-7-days bars for that metric
     private function drawSteps(dc as Dc) as Void {
+        if (_metric != 0 && Time.now().value() - _tapTime >= METRIC_TIMEOUT) {
+            _metric = 0;                                   // 1 minute without a tap: back to steps
+        }
+        var m = _metric;
         var am = ActivityMonitor.getInfo();
-        var steps = (am.steps != null) ? am.steps : 0;
-        var sTxt = withCommas(steps);
+        var today = 0;
+        var icon = _icFeet;
+        var color = C_STEPS;
+        if (m == 1) {
+            today = ((am has :floorsClimbed) && am.floorsClimbed != null) ? am.floorsClimbed : 0;
+            icon = _icFloors;
+            color = C_FLOORS;
+        } else if (m == 2) {
+            today = (am.distance != null) ? am.distance / 100 : 0;          // cm to meter
+            icon = _icDist;
+            color = C_DIST;
+        } else if (m == 3) {
+            today = (am.calories != null) ? am.calories : 0;
+            icon = _icCal;
+            color = C_CAL;
+        } else {
+            today = (am.steps != null) ? am.steps : 0;
+        }
+        var sTxt = (m == 2) ? (today / 1000.0).format("%.1f") + " km" : withCommas(today);
         var w = tw(dc, sTxt, _fSteps);
         var gap = p(6);
-        var wF = _icFeet.getWidth();
+        var wF = icon.getWidth();
         var cy = p(308);
         var x = _cx - (wF + gap + w) / 2;
-        dc.drawBitmap(x, cy - _icFeet.getHeight() / 2, _icFeet);
+        dc.drawBitmap(x, cy - icon.getHeight() / 2, icon);
         txt(dc, x + wF + gap, cy, 24, sTxt, _fSteps, Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
 
-        var vals = [_hist[0], _hist[1], _hist[2], _hist[3], _hist[4], _hist[5], steps];
+        var vals = [_hist[m][0], _hist[m][1], _hist[m][2], _hist[m][3], _hist[m][4], _hist[m][5], today];
         var maxV = 1;
         for (var i = 0; i < 7; i++) {
             if (vals[i] > maxV) { maxV = vals[i]; }
@@ -441,17 +476,34 @@ class FaceView extends WatchUi.WatchFace {
         var bg = p(5);
         var x0 = _cx - (7 * bw + 6 * bg) / 2;
         var base = p(400);
-        dc.setPenWidth(p(2));
         for (var i = 0; i < 7; i++) {
-            var h = p(58) * vals[i] / maxV;
+            var h = (p(58) * vals[i].toFloat() / maxV).toNumber();
             if (h < p(5)) { h = p(5); }
-            dc.setColor((i == 6) ? C_STEPS : dim(C_STEPS, 85), Graphics.COLOR_BLACK);                        
-            if(_sleeping) {
+            dc.setColor((i == 6) ? color : dim(color, 85), Graphics.COLOR_BLACK);
+            dc.setPenWidth(p(2));
+            if (_sleeping) {
                 dc.drawRoundedRectangle(x0 + i * (bw + bg), base - h, bw, h, p(3));
             } else {
                 dc.fillRoundedRectangle(x0 + i * (bw + bg), base - h, bw, h, p(3));
             }
         }
+    }
+
+    // ---- tap handling (called by FaceDelegate) ----
+
+    // the steps section: the column between the two gauges, from the count down to the bars
+    private function inMetricArea(x as Number, y as Number) as Boolean {
+        return x >= _cx - p(72) && x <= _cx + p(72) && y >= p(285) && y <= p(405);
+    }
+
+    function onFaceTap(x as Number, y as Number) as Boolean {
+        if (!inMetricArea(x, y)) {
+            return false;
+        }
+        _metric = (_metric + 1) % 4;
+        _tapTime = Time.now().value();
+        WatchUi.requestUpdate();
+        return true;
     }
 
     // battery frame bitmap + live fill + "9d"

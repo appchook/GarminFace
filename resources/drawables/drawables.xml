@@ -24,4 +24,7 @@
     <bitmap id="WxSnow" filename="wx_snow.png" />
     <bitmap id="WxStorm" filename="wx_storm.png" />
     <bitmap id="WxWind" filename="wx_wind.png" />
+    <bitmap id="Floors" filename="floors.png" />
+    <bitmap id="Distance" filename="distance.png" />
+    <bitmap id="Calories" filename="calories.png" />    
 </drawables>
