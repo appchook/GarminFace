@@ -70,6 +70,19 @@ class WeatherComplication {
         WatchUi.requestUpdate();
     }
 
+    // open the app that publishes this complication (called from a long-press)
+    function launch() as Boolean {
+        if (_id == null) {
+            return false;
+        }
+        try {
+            Complications.exitTo(_id);
+            return true;
+        } catch (ex) {
+            return false;
+        }
+    }
+
     // ------------------------------------------------------------------
 
     private function connect() as Void {

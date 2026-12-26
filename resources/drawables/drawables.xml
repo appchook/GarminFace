@@ -5,6 +5,7 @@
     <bitmap id="BattFrame" filename="batt_frame.png" />
     <bitmap id="BattFrameLow" filename="batt_frame_low.png" />
     <bitmap id="Bell" filename="bell.png" />
+    <bitmap id="BellGray" filename="bellGray.png" />
     <bitmap id="Bolt" filename="bolt.png" />
     <bitmap id="BtOff" filename="bt_off.png" />
     <bitmap id="BtOn" filename="bt_on.png" />

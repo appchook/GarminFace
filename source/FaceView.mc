@@ -70,7 +70,7 @@ class FaceView extends WatchUi.WatchFace {
     private var _icDndOn;   private var _icDndOff;
     private var _icBell;    private var _icDrop;   private var _icUv;
     private var _icHeart;   private var _icBolt;   private var _icFeet;
-    private var _icBatt;    private var _icBattLow;
+    private var _icBatt;    private var _icBattLow; private var _icBellGray;
     private var _wxIcon;    // current weather bitmap
 
     private var _fTime;
@@ -115,6 +115,7 @@ class FaceView extends WatchUi.WatchFace {
         _icDndOn    = WatchUi.loadResource(Rez.Drawables.DndOn);
         _icDndOff   = WatchUi.loadResource(Rez.Drawables.DndOff);
         _icBell     = WatchUi.loadResource(Rez.Drawables.Bell);
+        _icBellGray = WatchUi.loadResource(Rez.Drawables.BellGray);
         _icDrop     = WatchUi.loadResource(Rez.Drawables.Drop);
         _icUv       = WatchUi.loadResource(Rez.Drawables.UvSun);
         _icHeart    = WatchUi.loadResource(Rez.Drawables.Heart);
@@ -314,6 +315,8 @@ class FaceView extends WatchUi.WatchFace {
         x += wI + g8;
         if(n > 0) {
             dc.drawBitmap(x, cy - _icBell.getHeight() / 2, _icBell);
+        } else {
+            dc.drawBitmap(x, cy - _icBell.getHeight() / 2, _icBellGray);
         }
         x += wB + g4;
         if(n > 0) {
@@ -503,7 +506,15 @@ class FaceView extends WatchUi.WatchFace {
         return x >= _cx - p(72) && x <= _cx + p(72) && y >= p(285) && y <= p(405);
     }
 
+    // the weather row: icon, temperature, rain chance and UV (centred at y=152)
+    private function inWeatherArea(x as Number, y as Number) as Boolean {
+        return x >= _cx - p(160) && x <= _cx + p(160) && y >= p(130) && y <= p(176);
+    }
+
     function onFaceTap(x as Number, y as Number) as Boolean {
+        if (inWeatherArea(x, y)) {
+            return _wx.launch();                 // open the weather app
+        }
         if (!inMetricArea(x, y)) {
             return false;
         }
